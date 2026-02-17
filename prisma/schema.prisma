@@ -1,0 +1,106 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  // output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  LIBRARIAN
+  MEMBER
+}
+
+enum BorrowStatus {
+  ISSUED
+  RETURNED
+  OVERDUE
+}
+
+model User {
+  id        String   @id @default(uuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(MEMBER)
+  isActive  Boolean  @default(true)
+
+  borrows   Borrow[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String   @unique
+
+  books     Book[]
+
+  createdAt DateTime @default(now())
+}
+
+model Book {
+  id              String   @id @default(uuid())
+  title           String
+  author          String
+  isbn            String   @unique
+  publishedYear   Int
+  totalCopies     Int
+  availableCopies Int
+
+  categoryId      String
+  category        Category @relation(fields: [categoryId], references: [id])
+
+  borrows         Borrow[]
+
+  isDeleted       Boolean  @default(false)
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([title])
+  @@index([author])
+  @@index([categoryId])
+}
+
+model Borrow {
+  id         String       @id @default(uuid())
+  userId     String
+  bookId     String
+
+  issueDate  DateTime     @default(now())
+  dueDate    DateTime
+  returnDate DateTime?
+  status     BorrowStatus @default(ISSUED)
+
+  user       User         @relation(fields: [userId], references: [id])
+  book       Book         @relation(fields: [bookId], references: [id])
+
+  fine       Fine?
+
+  createdAt  DateTime     @default(now())
+
+  @@index([userId])
+  @@index([bookId])
+}
+
+model Fine {
+  id         String   @id @default(uuid())
+  borrowId   String   @unique
+  fineAmount     Float
+  paid       Boolean  @default(false)
+
+  borrow     Borrow   @relation(fields: [borrowId], references: [id])
+
+  createdAt  DateTime @default(now())
+}
